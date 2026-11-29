@@ -1,6 +1,8 @@
 from ._anvil_designer import TeeTimesTemplate
 from anvil import *
+import anvil.js
 import anvil.server
+from anvil.js.window import window
 from ...Components.Scoring.FoursomeRow import FoursomeRow
 
 
@@ -148,13 +150,45 @@ class TeeTimes(TeeTimesTemplate):
       self.tee_time_count, self.group_order_picker,
       self.first_tee_time, self.tee_time_interval,
       self.generate_foursomes_button, self.add_foursome_group_button,
-      self.save_foursomes_button, self.app.event_picker,
+      self.save_foursomes_button, self.print_tee_times_button, self.app.event_picker,
     ) + self.app._navigation_buttons()
     for control in controls:
       control.enabled = not busy
     for row in self.foursome_group_rows.get_components():
       assert isinstance(row, FoursomeRow)
       row.set_enabled(not busy)
+
+  @handle("print_tee_times_button", "click")
+  def print_tee_times_click(self, **event_args):
+    rows = self.foursome_group_rows.get_components()
+    if not rows:
+      self.tee_times_status.text = "Generate tee time groups or add a group before printing."
+      return
+
+    groups = []
+    for sequence, row in enumerate(rows, 1):
+      assert isinstance(row, FoursomeRow)
+      assignment = row.get_assignment()
+      label = assignment["group_label"] or f"Group {sequence}"
+      tee_time = assignment["tee_time"] or "Time TBD"
+      names = [entry["golfer"]["name"] for entry in assignment["entries"]]
+      groups.append({
+        "heading": f"{tee_time} · {label}",
+        "players": ", ".join(names) or "No players assigned",
+      })
+    self.print_tournament_label.text = self.app.selected_tournament_name.text
+    self.print_group_rows.items = groups
+
+    body = window.document.body
+    assert body is not None
+    body_classes = body.classList
+    window.addEventListener(
+      "afterprint",
+      anvil.js.report_exceptions(lambda event: body_classes.remove("printing-tee-times")),
+      {"once": True},
+    )
+    body_classes.add("printing-tee-times")
+    window.print()
 
   @handle("save_foursomes_button", "click")
   def save_foursomes_click(self, **event_args):

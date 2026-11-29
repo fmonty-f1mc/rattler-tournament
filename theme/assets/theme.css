@@ -637,6 +637,54 @@ textarea.anvil-text-area:disabled,
   grid-column: 3;
 }
 
+.tee-times-print-sheet {
+  display: none;
+}
+
+@media print {
+  body.printing-tee-times *:not(:has(.tee-times-print-sheet), .tee-times-print-sheet, .tee-times-print-sheet *) {
+    display: none !important;
+  }
+
+  body.printing-tee-times,
+  body.printing-tee-times :has(.tee-times-print-sheet) {
+    display: block !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: white !important;
+    color: black !important;
+  }
+
+  body.printing-tee-times .tee-times-print-sheet {
+    display: block;
+    font: 11pt/1.4 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+  }
+
+  .tee-times-print-sheet > header {
+    margin-bottom: 12pt;
+    break-after: avoid;
+  }
+
+  .tee-times-print-sheet h1 {
+    margin: 0 0 4pt;
+    font-size: 20pt;
+  }
+
+  .tee-times-print-group {
+    padding: 7pt 0;
+    border-top: 1px solid #aaa;
+    break-inside: avoid;
+  }
+
+  .tee-times-print-group h2 {
+    margin: 0 0 2pt;
+    font-size: 12pt;
+  }
+}
+
 .form-grid-five {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
