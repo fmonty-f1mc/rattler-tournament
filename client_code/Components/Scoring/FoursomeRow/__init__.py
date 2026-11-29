@@ -31,6 +31,10 @@ class FoursomeRow(FoursomeRowTemplate):
       ],
     }
 
+  def set_tee_time(self, tee_time):
+    self.item["tee_time"] = tee_time
+    self.tee_time_box.text = tee_time
+
   def set_enabled(self, enabled):
     for control in (self.group_name_box, self.tee_time_box) + self._player_pickers:
       control.enabled = enabled

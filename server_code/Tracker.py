@@ -1550,12 +1550,14 @@ def _build_balanced_foursomes(entries, group_count=None, *, smaller_groups_first
   return groups
 
 
-def _tee_time_schedule(first_tee_time, interval_minutes, group_count):
+def _tee_time_schedule(first_tee_time, interval_minutes, group_count, *, required=False):
   first_tee_time = str(first_tee_time or "").strip()
   interval_text = "" if interval_minutes is None else str(interval_minutes).strip()
-  if not first_tee_time and not interval_text:
-    return _result(tee_times=None)
   if not first_tee_time or not interval_text:
+    if required:
+      return _result("Enter both a first tee time and an interval.")
+    if not first_tee_time and not interval_text:
+      return _result(tee_times=None)
     return _result("Enter both a first tee time and an interval, or leave both blank.")
 
   time_text = first_tee_time.lower().replace(".", "")
@@ -1584,6 +1586,13 @@ def _tee_time_schedule(first_tee_time, interval_minutes, group_count):
     period = "AM" if hour < 12 else "PM"
     tee_times.append(f"{hour % 12 or 12}:{minute:02d} {period}")
   return _result(tee_times=tee_times)
+
+
+@anvil.server.callable(require_user=True)
+def schedule_tee_times(first_tee_time, interval_minutes, group_count) -> dict:
+  if type(group_count) is not int or group_count < 1:
+    return _result("Add or generate groups before assigning tee times.")
+  return _tee_time_schedule(first_tee_time, interval_minutes, group_count, required=True)
 
 
 @anvil.server.callable(require_user=True)
