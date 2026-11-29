@@ -1,5 +1,6 @@
 from ._anvil_designer import Form1Template
 from anvil import *
+import anvil.media
 import anvil.server
 import anvil.users
 from anvil.js.window import window
@@ -17,6 +18,7 @@ class Form1(Form1Template):
       open_form("PublicStandings")
       return
     self.current_user_label.text = self.current_user["email"]
+    self.download_backup_button.visible = anvil.server.call("can_download_backup")
     self.current_event = None
     self._creating_tournament = False
     self._entries = []
@@ -319,6 +321,16 @@ class Form1(Form1Template):
   @handle("public_view_nav", "click")
   def public_view_nav_click(self, **event_args):
     open_form("PublicStandings")
+
+  @handle("download_backup_button", "click")
+  def download_backup_button_click(self, **event_args):
+    self.download_backup_button.enabled = False
+    self.download_backup_button.text = "Preparing backup…"
+    try:
+      anvil.media.download(anvil.server.call("download_app_backup"))
+    finally:
+      self.download_backup_button.text = "Download backup"
+      self.download_backup_button.enabled = True
 
   @handle("budget_categories_tab_button", "click")
   def budget_categories_tab_button_click(self, **event_args):
