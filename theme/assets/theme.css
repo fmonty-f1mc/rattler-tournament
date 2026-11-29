@@ -628,6 +628,15 @@ textarea.anvil-text-area:disabled,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.tee-time-generator-controls {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+}
+
+.tee-time-generator-controls > .round-two-pairing-actions {
+  grid-column: 3;
+}
+
 .form-grid-five {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
@@ -877,6 +886,14 @@ textarea.anvil-text-area:disabled,
 
 .foursome-row .round-one-group-actions {
   justify-content: center;
+}
+
+.round-one-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .foursome-heading {
@@ -1701,7 +1718,8 @@ input.anvil-role-budget-paid-input:disabled {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .email-export-action {
+  .email-export-action,
+  .tee-time-generator-controls > .round-two-pairing-actions {
     grid-column: 1 / -1;
   }
 

@@ -39,6 +39,7 @@ class Form1(Form1Template):
     return (
       self.tournament_details_page,
       self.tournament_field_page,
+      self.tee_times_page,
       self.round_one_page,
       self.standings_page,
       self.round_two_page,
@@ -57,6 +58,8 @@ class Form1(Form1Template):
     tournament_id = self.current_event.get_id() if self.current_event is not None else None
     if tournament_id != self._event_tournament_id:
       self.tournament_field_page.clear()
+      self.tee_times_page.clear()
+      self.round_one_page.clear()
       self._event_tournament_id = tournament_id
     self._event_context_loaded = False
     self._loaded_event_views.clear()
@@ -83,6 +86,7 @@ class Form1(Form1Template):
       self.selected_tournament_name.visible = False
       self.tournament_details_page.clear()
       self.tournament_field_page.clear()
+      self.tee_times_page.clear()
       self.round_one_page.clear()
       self.standings_page.clear()
       self.round_two_page.clear()
@@ -95,6 +99,7 @@ class Form1(Form1Template):
     page = {
       "event": self.tournament_details_page,
       "field": self.tournament_field_page,
+      "tee_times": self.tee_times_page,
       "round_one": self.round_one_page,
       "round_two": self.round_two_page,
       "standings": self.standings_page,
@@ -136,8 +141,10 @@ class Form1(Form1Template):
           self.tournament_details_page.load(self._entries, self._player_entries)
         elif name == "field":
           self.tournament_field_page.load(tournament, self._player_entries)
+        elif name == "tee_times":
+          self.tee_times_page.load(tournament, self._player_entries)
         elif name == "round_one":
-          self.round_one_page.load(tournament, self._player_entries)
+          self.round_one_page.load(tournament)
         elif name == "round_two":
           self.round_two_page.load(tournament, self._player_entries)
         elif name == "standings":
@@ -156,7 +163,7 @@ class Form1(Form1Template):
 
   def _navigation_buttons(self):
     return (
-      self.setup_nav, self.field_nav, self.round_one_nav, self.standings_nav,
+      self.setup_nav, self.field_nav, self.tee_times_nav, self.round_one_nav, self.standings_nav,
       self.round_two_nav, self.players_nav, self.email_nav, self.news_nav,
       self.awards_nav, self.imports_nav, self.budget_categories_tab_button,
       self.budget_assignments_tab_button, self.budget_payments_tab_button,
@@ -205,6 +212,7 @@ class Form1(Form1Template):
     self.tournament_details_page.field_summary.visible = name == "event" and not self._creating_tournament
     self.tournament_details_page.visible = name == "event"
     self.tournament_field_page.visible = name == "field"
+    self.tee_times_page.visible = name == "tee_times"
     self.round_one_page.visible = name == "round_one"
     self.standings_page.visible = name == "standings"
     self.round_two_page.visible = name == "round_two"
@@ -219,6 +227,7 @@ class Form1(Form1Template):
     for view_name, button in (
       ("event", self.setup_nav),
       ("field", self.field_nav),
+      ("tee_times", self.tee_times_nav),
       ("round_one", self.round_one_nav),
       ("standings", self.standings_nav),
       ("round_two", self.round_two_nav),
@@ -274,6 +283,10 @@ class Form1(Form1Template):
   @handle("field_nav", "click")
   def field_nav_click(self, **event_args):
     self._show_tournament_view("field")
+
+  @handle("tee_times_nav", "click")
+  def tee_times_nav_click(self, **event_args):
+    self._show_tournament_view("tee_times")
 
   @handle("round_one_nav", "click")
   def round_one_nav_click(self, **event_args):
