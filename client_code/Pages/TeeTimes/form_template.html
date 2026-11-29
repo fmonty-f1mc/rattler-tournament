@@ -22,6 +22,7 @@
       <div class="round-two-pairing-actions">
         <anvil-component type="Button" name="generate_foursomes_button" prop:text="Generate groups"></anvil-component>
         <anvil-component type="Button" name="save_foursomes_button" prop:text="Save tee time groups" prop:role="round-one-save-button"></anvil-component>
+        <anvil-component type="Button" name="print_tee_times_button" prop:text="Print teetimes" prop:role="secondary-button"></anvil-component>
       </div>
     </div>
     <anvil-component type="Label" name="tee_times_status" prop:role="status-text"></anvil-component>
@@ -30,4 +31,11 @@
       <anvil-component type="Button" name="add_foursome_group_button" prop:text="Add group" prop:role="secondary-button"></anvil-component>
     </div>
   </div>
+  <section class="tee-times-print-sheet">
+    <header>
+      <h1>Round One tee times</h1>
+      <anvil-component type="Label" name="print_tournament_label"></anvil-component>
+    </header>
+    <anvil-component type="RepeatingPanel" name="print_group_rows" prop:item_template="rattler_tournament.Components.Scoring.TeeTimePrintRow"></anvil-component>
+  </section>
 </anvil-form>

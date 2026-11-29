@@ -29,6 +29,7 @@ unique_ids:
     Components.Scoring.RoundTwoScoreRow: '1791306933414.748061257329342'
     Components.Scoring.ScoreRow: '1791304403914.11457191512571552'
     Components.Scoring.StandingRow: '1791304403916.12130280234080171'
+    Components.Scoring.TeeTimePrintRow: '1795990381213.17450828869338486'
     Components.Tournament.EntryDetailsRow: '1791308241908.8858508959092347'
     Components.Tournament.EntryPlayerChoice: '1791306318500.9372481296223683'
     Components.Tournament.HistoricalScoreRow: '1793809727315.2760986150702639'
