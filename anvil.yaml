@@ -453,7 +453,7 @@ db_schema:
     server: full
     title: Tournaments
   users:
-    client: full
+    client: none
     columns:
     - admin_ui: {}
       client_hidden: null
@@ -487,6 +487,10 @@ db_schema:
       client_hidden: true
       name: n_password_failures
       type: number
+    - admin_ui: {}
+      client_hidden: true
+      name: can_download_backup
+      type: bool
     indexes: []
     server: full
     title: Users

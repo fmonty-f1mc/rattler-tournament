@@ -17,6 +17,7 @@ class Form1(Form1Template):
       open_form("PublicStandings")
       return
     self.current_user_label.text = self.current_user["email"]
+    self.backups_nav.visible = anvil.server.call("can_download_backup")
     self.current_event = None
     self._creating_tournament = False
     self._entries = []
@@ -39,6 +40,7 @@ class Form1(Form1Template):
     return (
       self.tournament_details_page,
       self.tournament_field_page,
+      self.tee_times_page,
       self.round_one_page,
       self.standings_page,
       self.round_two_page,
@@ -48,6 +50,7 @@ class Form1(Form1Template):
       self.news_editor_page,
       self.awards_page,
       self.imports_page,
+      self.backups_page,
     )
 
   def _load_event_data(self, capture_field_detail_drafts=True):
@@ -57,6 +60,8 @@ class Form1(Form1Template):
     tournament_id = self.current_event.get_id() if self.current_event is not None else None
     if tournament_id != self._event_tournament_id:
       self.tournament_field_page.clear()
+      self.tee_times_page.clear()
+      self.round_one_page.clear()
       self._event_tournament_id = tournament_id
     self._event_context_loaded = False
     self._loaded_event_views.clear()
@@ -70,7 +75,7 @@ class Form1(Form1Template):
   def _load_event_view(self):
     """Keep global pages independent of hidden tournament server calls."""
     name = self._active_view
-    if name in ("players", "imports") or self._loading_event_view:
+    if name in ("players", "imports", "backups") or self._loading_event_view:
       return
     if name in self._loaded_event_views and name not in ("standings", "awards"):
       return
@@ -83,6 +88,7 @@ class Form1(Form1Template):
       self.selected_tournament_name.visible = False
       self.tournament_details_page.clear()
       self.tournament_field_page.clear()
+      self.tee_times_page.clear()
       self.round_one_page.clear()
       self.standings_page.clear()
       self.round_two_page.clear()
@@ -95,6 +101,7 @@ class Form1(Form1Template):
     page = {
       "event": self.tournament_details_page,
       "field": self.tournament_field_page,
+      "tee_times": self.tee_times_page,
       "round_one": self.round_one_page,
       "round_two": self.round_two_page,
       "standings": self.standings_page,
@@ -136,8 +143,10 @@ class Form1(Form1Template):
           self.tournament_details_page.load(self._entries, self._player_entries)
         elif name == "field":
           self.tournament_field_page.load(tournament, self._player_entries)
+        elif name == "tee_times":
+          self.tee_times_page.load(tournament, self._player_entries)
         elif name == "round_one":
-          self.round_one_page.load(tournament, self._player_entries)
+          self.round_one_page.load(tournament)
         elif name == "round_two":
           self.round_two_page.load(tournament, self._player_entries)
         elif name == "standings":
@@ -156,9 +165,9 @@ class Form1(Form1Template):
 
   def _navigation_buttons(self):
     return (
-      self.setup_nav, self.field_nav, self.round_one_nav, self.standings_nav,
+      self.setup_nav, self.field_nav, self.tee_times_nav, self.round_one_nav, self.standings_nav,
       self.round_two_nav, self.players_nav, self.email_nav, self.news_nav,
-      self.awards_nav, self.imports_nav, self.budget_categories_tab_button,
+      self.awards_nav, self.imports_nav, self.backups_nav, self.budget_categories_tab_button,
       self.budget_assignments_tab_button, self.budget_payments_tab_button,
       self.public_view_nav, self.sign_out_button,
     )
@@ -195,7 +204,7 @@ class Form1(Form1Template):
     if self._loading_event_view:
       return
     self._active_view = name
-    show_tournament_context = name not in ("players", "imports")
+    show_tournament_context = name not in ("players", "imports", "backups")
     self.selected_tournament_name.visible = (
       show_tournament_context and not self._creating_tournament
       and self.current_event is not None
@@ -205,6 +214,7 @@ class Form1(Form1Template):
     self.tournament_details_page.field_summary.visible = name == "event" and not self._creating_tournament
     self.tournament_details_page.visible = name == "event"
     self.tournament_field_page.visible = name == "field"
+    self.tee_times_page.visible = name == "tee_times"
     self.round_one_page.visible = name == "round_one"
     self.standings_page.visible = name == "standings"
     self.round_two_page.visible = name == "round_two"
@@ -214,11 +224,13 @@ class Form1(Form1Template):
     self.news_editor_page.visible = name == "news"
     self.awards_page.visible = name == "awards"
     self.imports_page.visible = name == "imports"
-    self.tournament_selection_label.visible = name != "imports"
-    self.event_picker.visible = name != "imports"
+    self.backups_page.visible = name == "backups"
+    self.tournament_selection_label.visible = name not in ("imports", "backups")
+    self.event_picker.visible = name not in ("imports", "backups")
     for view_name, button in (
       ("event", self.setup_nav),
       ("field", self.field_nav),
+      ("tee_times", self.tee_times_nav),
       ("round_one", self.round_one_nav),
       ("standings", self.standings_nav),
       ("round_two", self.round_two_nav),
@@ -227,6 +239,7 @@ class Form1(Form1Template):
       ("players", self.players_nav),
       ("awards", self.awards_nav),
       ("imports", self.imports_nav),
+      ("backups", self.backups_nav),
     ):
       button.role = (
         "tournament-subtab-active" if name == view_name else "tournament-subtab"
@@ -275,6 +288,10 @@ class Form1(Form1Template):
   def field_nav_click(self, **event_args):
     self._show_tournament_view("field")
 
+  @handle("tee_times_nav", "click")
+  def tee_times_nav_click(self, **event_args):
+    self._show_tournament_view("tee_times")
+
   @handle("round_one_nav", "click")
   def round_one_nav_click(self, **event_args):
     self._show_tournament_view("round_one")
@@ -306,6 +323,10 @@ class Form1(Form1Template):
   @handle("public_view_nav", "click")
   def public_view_nav_click(self, **event_args):
     open_form("PublicStandings")
+
+  @handle("backups_nav", "click")
+  def backups_nav_click(self, **event_args):
+    self._show_view("backups")
 
   @handle("budget_categories_tab_button", "click")
   def budget_categories_tab_button_click(self, **event_args):

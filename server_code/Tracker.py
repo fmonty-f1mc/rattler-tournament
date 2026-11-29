@@ -1491,13 +1491,13 @@ def save_round_two_pairings(tournament, assignments):
   )
 
 
-def _build_balanced_foursomes(entries):
-  group_count = (len(entries) + 3) // 4
+def _build_balanced_foursomes(entries, group_count=None, *, smaller_groups_first=False):
+  if group_count is None:
+    group_count = (len(entries) + 3) // 4
   base_size, larger_group_count = divmod(len(entries), group_count)
-  capacities = [
-    base_size + (1 if index < larger_group_count else 0)
-    for index in range(group_count)
-  ]
+  capacities = [base_size + 1] * larger_group_count + [base_size] * (group_count - larger_group_count)
+  if smaller_groups_first:
+    capacities.reverse()
   groups = [[] for _ in capacities]
   group_divisions = [set() for _ in capacities]
   division_entries = {}
@@ -1550,18 +1550,79 @@ def _build_balanced_foursomes(entries):
   return groups
 
 
+def _tee_time_schedule(first_tee_time, interval_minutes, group_count):
+  first_tee_time = str(first_tee_time or "").strip()
+  interval_text = "" if interval_minutes is None else str(interval_minutes).strip()
+  if not first_tee_time and not interval_text:
+    return _result(tee_times=None)
+  if not first_tee_time or not interval_text:
+    return _result("Enter both a first tee time and an interval, or leave both blank.")
+
+  time_text = first_tee_time.lower().replace(".", "")
+  match = re.fullmatch(r"([0-9]{1,2}):([0-9]{2})\s*(am|pm)?", time_text)
+  time_error = "Enter a valid first tee time, such as 8:00 AM or 14:30."
+  if match is None:
+    return _result(time_error)
+  hours, minutes, period = match.groups()
+  hours, minutes = int(hours), int(minutes)
+  if minutes >= 60 or hours >= 24 or (period and not 1 <= hours <= 12):
+    return _result(time_error)
+  if period:
+    hours = hours % 12 + (12 if period == "pm" else 0)
+
+  interval = _number(interval_text, "Interval", allow_blank=True)
+  if interval is None or interval < 1 or interval != int(interval):
+    return _result("Enter the tee-time interval as a positive whole number of minutes.")
+  start = hours * 60 + minutes
+  interval = int(interval)
+  if start + (group_count - 1) * interval >= 24 * 60:
+    return _result("The last tee time would run past midnight. Choose an earlier start or a shorter interval.")
+
+  tee_times = []
+  for index in range(group_count):
+    hour, minute = divmod(start + index * interval, 60)
+    period = "AM" if hour < 12 else "PM"
+    tee_times.append(f"{hour % 12 or 12}:{minute:02d} {period}")
+  return _result(tee_times=tee_times)
+
+
 @anvil.server.callable(require_user=True)
-def build_tournament_foursomes(tournament):
+def build_tournament_foursomes(
+  tournament, tee_time_count=None, group_order="backload",
+  first_tee_time=None, interval_minutes=None,
+) -> dict:
   if not _valid_row(app_tables.tournaments, tournament):
     return _result("Select a tournament first.")
   entries = [
     entry for entry in list_tournament_entries(tournament)
     if _entry_is_player(entry)
   ]
-  if not entries:
-    return _result("Add players to this tournament before building foursomes.")
+  player_count = len(entries)
+  if player_count < 2:
+    return _result("Add at least two players before generating tee time groups.")
 
-  groups = _build_balanced_foursomes(entries)
+  min_count = (player_count + 3) // 4
+  max_count = player_count // 2
+  count = min_count if tee_time_count is None else _number(
+    tee_time_count, "Number of tee times", allow_blank=True,
+  )
+  if isinstance(tee_time_count, bool) or count is None or count < 1 or count != int(count):
+    return _result("Enter a positive whole number of tee times.")
+  if count < min_count:
+    return _result(f"Increase the number of tee times to at least {min_count} to fit all {player_count} players.")
+  if count > max_count:
+    return _result(f"Reduce the number of tee times to {max_count} or fewer so each group has at least two players.")
+  if group_order not in ("frontload", "backload"):
+    return _result("Choose whether smaller groups go first or last.")
+
+  group_count = int(count)
+  schedule = _tee_time_schedule(first_tee_time, interval_minutes, group_count)
+  if not schedule["ok"]:
+    return schedule
+  tee_times = schedule["tee_times"]
+  groups = _build_balanced_foursomes(
+    entries, group_count, smaller_groups_first=group_order == "frontload",
+  )
   return _result(
     group_count=len(groups),
     groupings=[
@@ -1569,6 +1630,7 @@ def build_tournament_foursomes(tournament):
         "sequence": sequence,
         "group_label": f"Group {sequence}",
         "entries": group,
+        "tee_time": tee_times[sequence - 1] if tee_times is not None else None,
       }
       for sequence, group in enumerate(groups, 1)
     ],

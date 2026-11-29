@@ -9,9 +9,10 @@
         <p class="navigation-group-label">Tournament</p>
         <anvil-component type="Button" name="setup_nav" prop:text="1. Tournament entries" prop:role="tournament-subtab"></anvil-component>
         <anvil-component type="Button" name="field_nav" prop:text="2. Divisions & Rattlercaps" prop:role="tournament-subtab"></anvil-component>
+        <anvil-component type="Button" name="tee_times_nav" prop:text="3. Create tee times" prop:role="tournament-subtab"></anvil-component>
       </div>
       <div class="navigation-group">
-        <p class="navigation-group-label">Scores & tee times</p>
+        <p class="navigation-group-label">Scoring</p>
         <anvil-component type="Button" name="round_one_nav" prop:text="Round One" prop:role="tournament-subtab"></anvil-component>
         <anvil-component type="Button" name="round_two_nav" prop:text="Round Two" prop:role="tournament-subtab"></anvil-component>
         <anvil-component type="Button" name="standings_nav" prop:text="Standings" prop:role="tournament-subtab"></anvil-component>
@@ -32,6 +33,7 @@
         <anvil-component type="Button" name="players_nav" prop:text="Participant directory" prop:role="tournament-subtab"></anvil-component>
         <anvil-component type="Button" name="awards_nav" prop:text="Awards" prop:role="tournament-subtab"></anvil-component>
         <anvil-component type="Button" name="imports_nav" prop:text="Import Previous years" prop:role="tournament-subtab"></anvil-component>
+        <anvil-component type="Button" name="backups_nav" prop:text="Backups" prop:role="tournament-subtab" prop:visible="False"></anvil-component>
         <anvil-component type="Button" name="public_view_nav" prop:text="Public view" prop:role="tournament-subtab"></anvil-component>
       </div>
     </nav>
@@ -43,6 +45,7 @@
   <anvil-block slot="content">
     <anvil-component type="rattler_tournament.Pages.TournamentDetails" name="tournament_details_page"></anvil-component>
     <anvil-component type="rattler_tournament.Pages.TournamentField" name="tournament_field_page"></anvil-component>
+    <anvil-component type="rattler_tournament.Pages.TeeTimes" name="tee_times_page"></anvil-component>
     <anvil-component type="rattler_tournament.Pages.RoundOne" name="round_one_page"></anvil-component>
     <anvil-component type="rattler_tournament.Pages.Standings" name="standings_page"></anvil-component>
     <anvil-component type="rattler_tournament.Pages.RoundTwo" name="round_two_page"></anvil-component>
@@ -52,6 +55,7 @@
     <anvil-component type="rattler_tournament.Pages.NewsEditor" name="news_editor_page"></anvil-component>
     <anvil-component type="rattler_tournament.Pages.Awards" name="awards_page"></anvil-component>
     <anvil-component type="rattler_tournament.Pages.ImportPreviousYears" name="imports_page"></anvil-component>
+    <anvil-component type="rattler_tournament.Pages.Backups" name="backups_page" prop:visible="False"></anvil-component>
   </anvil-block>
   <anvil-block slot="title">
     <anvil-component type="Label" name="page_title" prop:role="h1" prop:text="The Rattler Invitational"></anvil-component>
