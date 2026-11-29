@@ -1,0 +1,25 @@
+<anvil-form container="ColumnPanel" prop:role="tracker-view">
+  <div class="view-heading">
+    <h2>Backups</h2>
+  </div>
+  <div class="tracker-card">
+    <h2>Download a backup</h2>
+    <p class="muted-copy">Save a JSON copy of all tournament records across every year.</p>
+    <anvil-component type="Button" name="download_button" prop:text="Download backup"></anvil-component>
+  </div>
+  <div class="tracker-card">
+    <h2>Import into empty tables</h2>
+    <p class="muted-copy">Choose a JSON backup downloaded from this app. Import is available when all tournament data tables are empty.</p>
+    <anvil-component type="FileLoader" name="backup_file" prop:text="Choose backup file" prop:file_types=".json"></anvil-component>
+    <anvil-component type="Button" name="import_button" prop:text="Import backup" prop:enabled="False"></anvil-component>
+    <anvil-component type="Label" name="import_status" prop:role="status-text"></anvil-component>
+  </div>
+  <details class="tracker-card field-maintenance">
+    <summary>Advanced restore options</summary>
+    <h2>Replace all tournament data</h2>
+    <p class="muted-copy">This deletes every current tournament record across all years and restores the selected backup. Download a fresh backup first if you need a copy of the current data.</p>
+    <anvil-component type="FileLoader" name="replacement_file" prop:text="Choose backup file" prop:file_types=".json"></anvil-component>
+    <anvil-component type="Button" name="replace_button" prop:text="Replace all tournament data" prop:role="danger-button" prop:enabled="False"></anvil-component>
+    <anvil-component type="Label" name="replace_status" prop:role="status-text"></anvil-component>
+  </details>
+</anvil-form>

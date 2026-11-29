@@ -1,6 +1,5 @@
 from ._anvil_designer import Form1Template
 from anvil import *
-import anvil.media
 import anvil.server
 import anvil.users
 from anvil.js.window import window
@@ -18,7 +17,7 @@ class Form1(Form1Template):
       open_form("PublicStandings")
       return
     self.current_user_label.text = self.current_user["email"]
-    self.download_backup_button.visible = anvil.server.call("can_download_backup")
+    self.backups_nav.visible = anvil.server.call("can_download_backup")
     self.current_event = None
     self._creating_tournament = False
     self._entries = []
@@ -51,6 +50,7 @@ class Form1(Form1Template):
       self.news_editor_page,
       self.awards_page,
       self.imports_page,
+      self.backups_page,
     )
 
   def _load_event_data(self, capture_field_detail_drafts=True):
@@ -75,7 +75,7 @@ class Form1(Form1Template):
   def _load_event_view(self):
     """Keep global pages independent of hidden tournament server calls."""
     name = self._active_view
-    if name in ("players", "imports") or self._loading_event_view:
+    if name in ("players", "imports", "backups") or self._loading_event_view:
       return
     if name in self._loaded_event_views and name not in ("standings", "awards"):
       return
@@ -167,7 +167,7 @@ class Form1(Form1Template):
     return (
       self.setup_nav, self.field_nav, self.tee_times_nav, self.round_one_nav, self.standings_nav,
       self.round_two_nav, self.players_nav, self.email_nav, self.news_nav,
-      self.awards_nav, self.imports_nav, self.budget_categories_tab_button,
+      self.awards_nav, self.imports_nav, self.backups_nav, self.budget_categories_tab_button,
       self.budget_assignments_tab_button, self.budget_payments_tab_button,
       self.public_view_nav, self.sign_out_button,
     )
@@ -204,7 +204,7 @@ class Form1(Form1Template):
     if self._loading_event_view:
       return
     self._active_view = name
-    show_tournament_context = name not in ("players", "imports")
+    show_tournament_context = name not in ("players", "imports", "backups")
     self.selected_tournament_name.visible = (
       show_tournament_context and not self._creating_tournament
       and self.current_event is not None
@@ -224,8 +224,9 @@ class Form1(Form1Template):
     self.news_editor_page.visible = name == "news"
     self.awards_page.visible = name == "awards"
     self.imports_page.visible = name == "imports"
-    self.tournament_selection_label.visible = name != "imports"
-    self.event_picker.visible = name != "imports"
+    self.backups_page.visible = name == "backups"
+    self.tournament_selection_label.visible = name not in ("imports", "backups")
+    self.event_picker.visible = name not in ("imports", "backups")
     for view_name, button in (
       ("event", self.setup_nav),
       ("field", self.field_nav),
@@ -238,6 +239,7 @@ class Form1(Form1Template):
       ("players", self.players_nav),
       ("awards", self.awards_nav),
       ("imports", self.imports_nav),
+      ("backups", self.backups_nav),
     ):
       button.role = (
         "tournament-subtab-active" if name == view_name else "tournament-subtab"
@@ -322,15 +324,9 @@ class Form1(Form1Template):
   def public_view_nav_click(self, **event_args):
     open_form("PublicStandings")
 
-  @handle("download_backup_button", "click")
-  def download_backup_button_click(self, **event_args):
-    self.download_backup_button.enabled = False
-    self.download_backup_button.text = "Preparing backup…"
-    try:
-      anvil.media.download(anvil.server.call("download_app_backup"))
-    finally:
-      self.download_backup_button.text = "Download backup"
-      self.download_backup_button.enabled = True
+  @handle("backups_nav", "click")
+  def backups_nav_click(self, **event_args):
+    self._show_view("backups")
 
   @handle("budget_categories_tab_button", "click")
   def budget_categories_tab_button_click(self, **event_args):
