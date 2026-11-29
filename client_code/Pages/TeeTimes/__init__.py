@@ -94,8 +94,6 @@ class TeeTimes(TeeTimesTemplate):
         self.app.current_event,
         self.tee_time_count.text or "",
         self.group_order_picker.selected_value,
-        self.first_tee_time.text,
-        self.tee_time_interval.text,
       )
     finally:
       self._set_busy(False)
@@ -114,12 +112,41 @@ class TeeTimes(TeeTimesTemplate):
         grouping["sequence"],
         existing.get("group_label") or grouping["group_label"],
         grouping["entries"],
-        grouping["tee_time"] or existing.get("tee_time") or "",
+        existing.get("tee_time") or "",
       ))
     self._set_group_items(group_items)
     self.tee_times_status.text = (
-      f"Generated {result['group_count']} groups. Review the assignments, then choose Save tee time groups."
+      f"Generated {result['group_count']} groups. Review the players and tee times, then choose Save tee time groups."
     )
+
+  @handle("assign_tee_times_button", "click")
+  def assign_tee_times_click(self, **event_args):
+    if self.app.current_event is None:
+      self.tee_times_status.text = "Create or select a tournament first."
+      return
+    rows = self.foursome_group_rows.get_components()
+    if not rows:
+      self.tee_times_status.text = "Add or generate groups before assigning tee times."
+      return
+    first_tee_time = (self.first_tee_time.text or "").strip()
+    interval = (self.tee_time_interval.text or "").strip()
+    if not first_tee_time or not interval:
+      self.tee_times_status.text = "Enter both a first tee time and an interval."
+      return
+
+    self._set_busy(True)
+    try:
+      result = anvil.server.call("schedule_tee_times", first_tee_time, interval, len(rows))
+    finally:
+      self._set_busy(False)
+    if not result["ok"]:
+      self.tee_times_status.text = result["message"]
+      return
+
+    for row, tee_time in zip(rows, result["tee_times"]):
+      assert isinstance(row, FoursomeRow)
+      row.set_tee_time(tee_time)
+    self.tee_times_status.text = "Tee times assigned. Choose Save tee time groups to keep them."
 
   @handle("add_foursome_group_button", "click")
   def add_foursome_group_click(self, **event_args):
@@ -149,7 +176,7 @@ class TeeTimes(TeeTimesTemplate):
     controls = (
       self.tee_time_count, self.group_order_picker,
       self.first_tee_time, self.tee_time_interval,
-      self.generate_foursomes_button, self.add_foursome_group_button,
+      self.generate_foursomes_button, self.assign_tee_times_button, self.add_foursome_group_button,
       self.save_foursomes_button, self.print_tee_times_button, self.app.event_picker,
     ) + self.app._navigation_buttons()
     for control in controls:

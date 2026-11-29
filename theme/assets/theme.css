@@ -628,12 +628,12 @@ textarea.anvil-text-area:disabled,
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.tee-time-generator-controls {
+.tee-time-controls {
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   align-items: end;
 }
 
-.tee-time-generator-controls > .round-two-pairing-actions {
+.tee-time-controls > .round-two-pairing-actions {
   grid-column: 3;
 }
 
@@ -1767,7 +1767,7 @@ input.anvil-role-budget-paid-input:disabled {
   }
 
   .email-export-action,
-  .tee-time-generator-controls > .round-two-pairing-actions {
+  .tee-time-controls > .round-two-pairing-actions {
     grid-column: 1 / -1;
   }
 
