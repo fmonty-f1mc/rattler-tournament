@@ -1,0 +1,9 @@
+<anvil-form container="ColumnPanel">
+  <div class="entry-details-row non-player-row">
+    <anvil-component type="Label" prop:role="row-title" bind:text="self.item['golfer']['name']"></anvil-component>
+    <div class="budget-bulk-actions">
+      <anvil-component type="Button" name="make_player_button" prop:text="Make player" prop:role="secondary-button"></anvil-component>
+      <anvil-component type="Button" name="remove_button" prop:text="Remove" prop:role="danger-button"></anvil-component>
+    </div>
+  </div>
+</anvil-form>

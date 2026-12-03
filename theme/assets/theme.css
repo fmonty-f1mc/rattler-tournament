@@ -843,6 +843,10 @@ textarea.anvil-text-area:disabled,
   gap: 14px;
 }
 
+.non-player-row .budget-bulk-actions {
+  margin-bottom: 0;
+}
+
 .field-player {
   display: flex;
   align-items: flex-start;
@@ -1815,6 +1819,11 @@ input.anvil-role-budget-paid-input:disabled {
     grid-template-columns: minmax(0, 1fr) 76px;
     align-items: start;
     gap: 10px;
+  }
+
+  .entry-details-row.non-player-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
 
   .entry-row-actions {

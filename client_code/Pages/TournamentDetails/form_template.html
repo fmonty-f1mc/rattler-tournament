@@ -39,6 +39,12 @@
     <anvil-component type="Button" name="create_tournament_button" prop:text="Create tournament"></anvil-component>
   </anvil-component>
   <anvil-component type="Label" name="event_status" prop:role="status-text"></anvil-component>
+  <anvil-component type="ColumnPanel" name="non_player_panel" prop:role="tracker-card" prop:visible="false">
+    <h2>Non-players</h2>
+    <anvil-component type="Label" name="non_player_empty" prop:role="muted-text" prop:text="No non-players entered in this tournament."></anvil-component>
+    <anvil-component type="RepeatingPanel" name="non_player_rows" prop:item_template="rattler_tournament.Components.Tournament.NonPlayerRow"></anvil-component>
+    <anvil-component type="Label" name="non_player_status" prop:role="status-text"></anvil-component>
+  </anvil-component>
   <anvil-component type="ColumnPanel" name="build_field_panel" prop:role="tracker-card">
     <p class="eyebrow">BUILD THE FIELD</p>
     <h2>Add players to this year</h2>
