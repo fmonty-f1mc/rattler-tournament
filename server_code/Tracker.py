@@ -249,13 +249,11 @@ def _delete_pairings_for_entries(pairing_table, entries):
   return len(pairings)
 
 
-def _clear_tournament_foursomes(tournament):
-  if tournament is None:
-    return 0
-  groups = list(app_tables.tournament_foursomes.search(tournament=tournament))
-  for group in groups:
-    group.delete()
-  return len(groups)
+def _open_foursome_slots(entry):
+  for slot in range(1, 5):
+    column = f"player_{slot}"
+    for group in list(app_tables.tournament_foursomes.search(**{column: entry})):
+      group[column] = None
 
 
 def _delete_budget_shares_for_entries(entries):
@@ -508,19 +506,16 @@ def update_golfer(golfer, name, email, phone, city, state, handicap=None, handic
 
 
 @anvil.server.callable(require_user=True)
-def delete_golfer(golfer):
+@in_transaction
+def delete_golfer(golfer) -> dict:
   if not _valid_row(app_tables.golfers, golfer):
     return _result("Choose a player from the roster.")
   if any(app_tables.tournament_awards.search(golfer=golfer)):
     return _result("This player has award history. Mark them inactive to keep their awards, or remove their award records before deleting them.")
 
   entries = list(app_tables.tournament_entries.search(golfer=golfer))
-  cleared_tournaments = set()
   for entry in entries:
-    tournament = entry["tournament"]
-    if tournament is not None and tournament.get_id() not in cleared_tournaments:
-      _clear_tournament_foursomes(tournament)
-      cleared_tournaments.add(tournament.get_id())
+    _open_foursome_slots(entry)
   rattler_pairing_count = _delete_pairings_for_entries(
     app_tables.rattler_pairings,
     entries,
@@ -760,7 +755,8 @@ def update_tournament(tournament, year, course, event_date, notes):
 
 
 @anvil.server.callable(require_user=True)
-def add_golfer_to_tournament(tournament, golfer, is_player=True):
+@in_transaction
+def add_golfer_to_tournament(tournament, golfer, is_player=True) -> dict:
   if not _valid_row(app_tables.tournaments, tournament):
     return _result("Select a tournament.")
   if not _valid_row(app_tables.golfers, golfer):
@@ -768,12 +764,11 @@ def add_golfer_to_tournament(tournament, golfer, is_player=True):
   if any(app_tables.tournament_entries.search(tournament=tournament, golfer=golfer)):
     return _result("That player is already entered in this tournament.")
   entry = _create_tournament_entry(tournament, golfer, is_player)
-  return _result(entry=entry)
+  groups_added = _append_tournament_foursomes(tournament, [entry]) if is_player else 0
+  return _result(entry=entry, tee_time_groups_added=groups_added)
 
 
 def _create_tournament_entry(tournament, golfer, is_player=True):
-  if is_player:
-    _clear_tournament_foursomes(tournament)
   previous_handicap = _previous_year_handicap(tournament, golfer)
   return app_tables.tournament_entries.add_row(
     tournament=tournament,
@@ -797,7 +792,8 @@ def _create_tournament_entry(tournament, golfer, is_player=True):
 
 
 @anvil.server.callable(require_user=True)
-def add_golfers_to_tournament(tournament, golfers, is_player=True):
+@in_transaction
+def add_golfers_to_tournament(tournament, golfers, is_player=True) -> dict:
   if not _valid_row(app_tables.tournaments, tournament):
     return _result("Select a tournament.")
   if not isinstance(golfers, (list, tuple)) or not golfers:
@@ -818,13 +814,17 @@ def add_golfers_to_tournament(tournament, golfers, is_player=True):
     for entry in app_tables.tournament_entries.search(tournament=tournament)
   }
   new_golfers = [golfer for golfer in unique_golfers if golfer.get_id() not in entered_ids]
-  for golfer in new_golfers:
-    _create_tournament_entry(tournament, golfer, is_player)
-
   already_entered_count = len(unique_golfers) - len(new_golfers)
   if not new_golfers:
     return _result("All selected golfers are already entered in this tournament.", added_count=0)
-  return _result(added_count=len(new_golfers), already_entered_count=already_entered_count)
+
+  new_entries = [_create_tournament_entry(tournament, golfer, is_player) for golfer in new_golfers]
+  groups_added = _append_tournament_foursomes(tournament, new_entries) if is_player else 0
+  return _result(
+    added_count=len(new_entries),
+    already_entered_count=already_entered_count,
+    tee_time_groups_added=groups_added,
+  )
 
 
 def _get_selected_tournament_entry(tournament, entry):
@@ -851,7 +851,7 @@ def make_tournament_entry_player(tournament, entry) -> dict:
     return _result("This participant is already a player.")
 
   entry["is_player"] = True
-  return _result()
+  return _result(tee_time_groups_added=_append_tournament_foursomes(tournament, [entry]))
 
 
 @anvil.server.callable(require_user=True)
@@ -863,11 +863,10 @@ def remove_tournament_entry(tournament, entry, non_player_only=False) -> dict:
   if error:
     return _result(error)
 
-  if _entry_is_player(entry):
-    if non_player_only:
-      return _result("This participant is now a player. Remove them from Divisions & Rattlercaps.")
-    _clear_tournament_foursomes(tournament)
+  if non_player_only and _entry_is_player(entry):
+    return _result("This participant is now a player. Remove them from Divisions & Rattlercaps.")
 
+  _open_foursome_slots(entry)
   removed_pairing_count = _delete_pairings_for_entries(
     app_tables.rattler_pairings,
     [entry],
@@ -1575,6 +1574,20 @@ def _build_balanced_foursomes(entries, group_count=None, *, smaller_groups_first
   return groups
 
 
+def _tee_time_minutes(tee_time):
+  time_text = (tee_time or "").strip().lower().replace(".", "")
+  match = re.fullmatch(r"([0-9]{1,2}):([0-9]{2})\s*(am|pm)?", time_text)
+  if match is None:
+    return None
+  hours, minutes, period = match.groups()
+  hours, minutes = int(hours), int(minutes)
+  if minutes >= 60 or hours >= 24 or (period and not 1 <= hours <= 12):
+    return None
+  if period:
+    hours = hours % 12 + (12 if period == "pm" else 0)
+  return hours * 60 + minutes
+
+
 def _tee_time_schedule(first_tee_time, interval_minutes, group_count, *, required=False):
   first_tee_time = str(first_tee_time or "").strip()
   interval_text = "" if interval_minutes is None else str(interval_minutes).strip()
@@ -1585,22 +1598,13 @@ def _tee_time_schedule(first_tee_time, interval_minutes, group_count, *, require
       return _result(tee_times=None)
     return _result("Enter both a first tee time and an interval, or leave both blank.")
 
-  time_text = first_tee_time.lower().replace(".", "")
-  match = re.fullmatch(r"([0-9]{1,2}):([0-9]{2})\s*(am|pm)?", time_text)
-  time_error = "Enter a valid first tee time, such as 8:00 AM or 14:30."
-  if match is None:
-    return _result(time_error)
-  hours, minutes, period = match.groups()
-  hours, minutes = int(hours), int(minutes)
-  if minutes >= 60 or hours >= 24 or (period and not 1 <= hours <= 12):
-    return _result(time_error)
-  if period:
-    hours = hours % 12 + (12 if period == "pm" else 0)
+  start = _tee_time_minutes(first_tee_time)
+  if start is None:
+    return _result("Enter a valid first tee time, such as 8:00 AM or 14:30.")
 
   interval = _number(interval_text, "Interval", allow_blank=True)
   if interval is None or interval < 1 or interval != int(interval):
     return _result("Enter the tee-time interval as a positive whole number of minutes.")
-  start = hours * 60 + minutes
   interval = int(interval)
   if start + (group_count - 1) * interval >= 24 * 60:
     return _result("The last tee time would run past midnight. Choose an earlier start or a shorter interval.")
@@ -1681,6 +1685,52 @@ def list_tournament_foursomes(tournament):
   )
 
 
+def _appended_tee_times(existing_groups, count):
+  saved_times = [_tee_time_minutes(group["tee_time"]) for group in existing_groups]
+  blank_times = [""] * count
+  if len(saved_times) < 2 or None in saved_times:
+    return blank_times
+
+  intervals = {end - start for start, end in zip(saved_times, saved_times[1:])}
+  if len(intervals) != 1:
+    return blank_times
+  interval = intervals.pop()
+  if interval <= 0:
+    return blank_times
+
+  schedule = _tee_time_schedule(existing_groups[-1]["tee_time"], interval, count + 1)
+  return schedule["tee_times"][1:] if schedule["ok"] else blank_times
+
+
+def _append_tournament_foursomes(tournament, entries):
+  existing_groups = list_tournament_foursomes(tournament)
+  if not existing_groups:
+    return 0
+
+  groups = _build_balanced_foursomes(entries)
+  times = _appended_tee_times(existing_groups, len(groups))
+  first_sequence = int(existing_groups[-1]["sequence"]) + 1
+  for sequence, (group_entries, tee_time) in enumerate(zip(groups, times), first_sequence):
+    app_tables.tournament_foursomes.add_row(
+      **_foursome_values(tournament, sequence, group_entries, tee_time=tee_time),
+    )
+  return len(groups)
+
+
+def _foursome_values(tournament, sequence, entries, group_label=None, tee_time=""):
+  return {
+    "tournament": tournament,
+    "sequence": sequence,
+    "group_label": group_label or f"Group {sequence}",
+    "tee_time": tee_time,
+    "grouping_basis": "tee_time",
+    **{
+      f"player_{slot}": entries[slot - 1] if slot <= len(entries) else None
+      for slot in range(1, 5)
+    },
+  }
+
+
 def _save_tournament_foursome_rows(tournament, groups):
   existing_rows = {
     group["sequence"]: group
@@ -1695,19 +1745,8 @@ def _save_tournament_foursome_rows(tournament, groups):
       group_entries = group_data
       group_label = None
       tee_time = ""
-    players = group_entries + [None] * (4 - len(group_entries))
     group = existing_rows.pop(sequence, None)
-    values = {
-      "tournament": tournament,
-      "sequence": sequence,
-      "group_label": group_label or f"Group {sequence}",
-      "tee_time": tee_time,
-      "grouping_basis": "tee_time",
-      "player_1": players[0],
-      "player_2": players[1],
-      "player_3": players[2],
-      "player_4": players[3],
-    }
+    values = _foursome_values(tournament, sequence, group_entries, group_label, tee_time)
     if group is None:
       app_tables.tournament_foursomes.add_row(**values)
     else:
@@ -1717,6 +1756,7 @@ def _save_tournament_foursome_rows(tournament, groups):
 
 
 @anvil.server.callable(require_user=True)
+@in_transaction
 def get_or_create_tournament_foursomes(tournament):
   if not _valid_row(app_tables.tournaments, tournament):
     return []
@@ -1739,16 +1779,21 @@ def get_or_create_tournament_foursomes(tournament):
 
 
 @anvil.server.callable(require_user=True)
-def save_tournament_foursomes(tournament, assignments):
+@in_transaction
+def save_tournament_foursomes(tournament, assignments) -> dict:
   if not _valid_row(app_tables.tournaments, tournament):
     return _result("Select a tournament first.")
   entries = [
     entry for entry in list_tournament_entries(tournament)
     if _entry_is_player(entry)
   ]
-  if not entries:
+  saved_sequences = {
+    group["sequence"]
+    for group in app_tables.tournament_foursomes.search(q.fetch_only("sequence"), tournament=tournament)
+  }
+  if not entries and not saved_sequences:
     return _result("Add players to this tournament before saving foursomes.")
-  if not isinstance(assignments, (list, tuple)):
+  if not isinstance(assignments, (list, tuple)) or not assignments:
     return _result("Generate foursomes before editing them.")
 
   entry_by_id = {entry.get_id(): entry for entry in entries}
@@ -1770,13 +1815,18 @@ def save_tournament_foursomes(tournament, assignments):
     tee_time = tee_time.strip()
 
     group_entries = assignment.get("entries")
-    if not isinstance(group_entries, (list, tuple)) or not group_entries:
-      return _result("Every group must have at least one player.")
+    if not isinstance(group_entries, (list, tuple)):
+      return _result("Choose players for each group.")
     if len(group_entries) > 4:
       return _result("A foursome cannot have more than four players.")
+    if sequence not in saved_sequences and all(entry is None for entry in group_entries):
+      return _result("Each new group must have at least one player.")
     normalized_group = []
     for entry in group_entries:
-      if entry is None or not hasattr(entry, "get_id"):
+      if entry is None:
+        normalized_group.append(None)
+        continue
+      if not hasattr(entry, "get_id"):
         return _result("Choose players from this tournament's field.")
       entry_id = entry.get_id()
       if entry_id not in entry_by_id:
