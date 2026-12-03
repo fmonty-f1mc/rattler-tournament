@@ -827,21 +827,46 @@ def add_golfers_to_tournament(tournament, golfers, is_player=True):
   return _result(added_count=len(new_golfers), already_entered_count=already_entered_count)
 
 
+def _get_selected_tournament_entry(tournament, entry):
+  if not _valid_row(app_tables.tournament_entries, entry):
+    return None, "This participant is no longer entered in a tournament."
+
+  entry = app_tables.tournament_entries.get_by_id(entry.get_id())
+  if entry is None:
+    return None, "This participant is no longer entered in a tournament."
+  if entry["tournament"] != tournament:
+    return None, "Choose a participant entered in the selected tournament."
+  return entry, None
+
+
 @anvil.server.callable(require_user=True)
-def remove_tournament_entry(tournament, entry):
+@in_transaction
+def make_tournament_entry_player(tournament, entry) -> dict:
   if not _valid_row(app_tables.tournaments, tournament):
     return _result("Select a tournament.")
-  if not _valid_row(app_tables.tournament_entries, entry):
-    return _result("This player is no longer entered in a tournament.")
+  entry, error = _get_selected_tournament_entry(tournament, entry)
+  if error:
+    return _result(error)
+  if _entry_is_player(entry):
+    return _result("This participant is already a player.")
 
-  entry_tournament = entry["tournament"]
-  if (
-    entry_tournament is None
-    or entry_tournament.get_id() != tournament.get_id()
-  ):
-    return _result("Choose a player entered in the selected tournament.")
+  entry["is_player"] = True
+  return _result()
 
-  _clear_tournament_foursomes(tournament)
+
+@anvil.server.callable(require_user=True)
+@in_transaction
+def remove_tournament_entry(tournament, entry, non_player_only=False) -> dict:
+  if not _valid_row(app_tables.tournaments, tournament):
+    return _result("Select a tournament.")
+  entry, error = _get_selected_tournament_entry(tournament, entry)
+  if error:
+    return _result(error)
+
+  if _entry_is_player(entry):
+    if non_player_only:
+      return _result("This participant is now a player. Remove them from Divisions & Rattlercaps.")
+    _clear_tournament_foursomes(tournament)
 
   removed_pairing_count = _delete_pairings_for_entries(
     app_tables.rattler_pairings,

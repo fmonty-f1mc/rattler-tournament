@@ -12,6 +12,7 @@ class TournamentDetails(TournamentDetailsTemplate):
     self.app = app
     self._entry_options: list = []
     self._entry_tournament_id = None
+    self._updating_non_player = False
     self.entry_roster_filter.items = [("Active roster", "active"), ("All roster", "all"), ("Inactive roster", "inactive")]
     self.entry_roster_filter.selected_value = "active"
     self.edit_tournament_panel.visible = False
@@ -24,6 +25,8 @@ class TournamentDetails(TournamentDetailsTemplate):
     self.edit_tournament_panel.visible = False
     self.create_tournament_panel.visible = True
     self.build_field_panel.visible = False
+    self.non_player_panel.visible = False
+    self.non_player_rows.items = []
     self.field_summary.visible = True
     self.field_summary.text = "No players entered yet"
     self._load_entry_options([])
@@ -33,6 +36,7 @@ class TournamentDetails(TournamentDetailsTemplate):
     self.edit_tournament_panel.visible = False
     self.create_tournament_panel.visible = True
     self.build_field_panel.visible = False
+    self.non_player_panel.visible = False
     self.field_summary.visible = False
     self.event_status.text = ""
 
@@ -42,6 +46,11 @@ class TournamentDetails(TournamentDetailsTemplate):
     self.build_field_panel.visible = True
     self.field_summary.visible = True
     self._load_entry_options(entries)
+    non_players = [entry for entry in entries if entry["is_player"] is False]
+    self.non_player_rows.items = non_players
+    self.non_player_empty.visible = not non_players
+    self.non_player_status.text = ""
+    self.non_player_panel.visible = True
     division_counts = {division: 0 for division in self.app.division_options}
     missing_division_count = 0
     for entry in player_entries:
@@ -50,7 +59,7 @@ class TournamentDetails(TournamentDetailsTemplate):
         division_counts[division] += 1
       else:
         missing_division_count += 1
-    non_player_count = len(entries) - len(player_entries)
+    non_player_count = len(non_players)
     player_label = "player" if len(player_entries) == 1 else "players"
     non_player_label = "non-player" if non_player_count == 1 else "non-players"
     self.field_summary.text = (
@@ -65,6 +74,34 @@ class TournamentDetails(TournamentDetailsTemplate):
       self.field_summary.text += f"  ·  {division_summary}"
     if missing_division_count:
       self.field_summary.text += f"  ·  {missing_division_count} unassigned"
+
+  @handle("non_player_rows", "x-non-player-action")
+  def non_player_action(self, entry, make_player, **event_args):
+    tournament = self.app.current_event
+    if tournament is None or self._updating_non_player:
+      return
+
+    name = entry["golfer"]["name"]
+    self._updating_non_player = True
+    try:
+      if make_player:
+        result = anvil.server.call("make_tournament_entry_player", tournament, entry)
+        message = f"{name} is now a player. Set their details in Divisions & Rattlercaps."
+      else:
+        if not confirm(
+          f"Remove {name} from this tournament? This deletes their expense shares "
+          "and payment records for this tournament. They will stay in the participant directory.",
+          title="Remove non-player",
+        ):
+          return
+        result = anvil.server.call("remove_tournament_entry", tournament, entry, True)
+        message = f"{name} was removed from the tournament."
+
+      self.app._load_event_data()
+      if self.app.current_event == tournament:
+        self.non_player_status.text = message if result["ok"] else result["message"]
+    finally:
+      self._updating_non_player = False
 
   def _load_entry_options(self, entries):
     if self.app.current_event is None:

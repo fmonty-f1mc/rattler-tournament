@@ -33,6 +33,7 @@ unique_ids:
     Components.Tournament.EntryDetailsRow: '1791308241908.8858508959092347'
     Components.Tournament.EntryPlayerChoice: '1791306318500.9372481296223683'
     Components.Tournament.HistoricalScoreRow: '1793809727315.2760986150702639'
+    Components.Tournament.NonPlayerRow: '1796256420298.8489510855421964'
     Form1: '1791304507329.6814374389396824'
     Layouts.BaseLayout: JYHQPOA43T2JJW2SMSPKFEKIWSKTQEO6
     Pages.Awards: '1793808099312.12086636149982577'
