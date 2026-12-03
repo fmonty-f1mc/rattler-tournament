@@ -38,7 +38,7 @@ class TeeTimes(TeeTimesTemplate):
       items.append(self._group_item(
         group["sequence"],
         group["group_label"] or f"Group {group['sequence']}",
-        [player for player in players if player is not None],
+        players,
         group["tee_time"] or "",
       ))
     self._set_group_items(items)
@@ -161,7 +161,7 @@ class TeeTimes(TeeTimesTemplate):
     sequence = len(groups) + 1
     groups.append(self._group_item(sequence, f"Group {sequence}", []))
     self._set_group_items(groups)
-    self.tee_times_status.text = "Group added. Assign 1–4 players to each group before saving."
+    self.tee_times_status.text = "Group added. Assign 1–4 players to the new group before saving."
 
   @handle("foursome_group_rows", "x-players-changed")
   def players_changed(self, **event_args):
@@ -198,7 +198,7 @@ class TeeTimes(TeeTimesTemplate):
       assignment = row.get_assignment()
       label = assignment["group_label"] or f"Group {sequence}"
       tee_time = assignment["tee_time"] or "Time TBD"
-      names = [entry["golfer"]["name"] for entry in assignment["entries"]]
+      names = [entry["golfer"]["name"] for entry in assignment["entries"] if entry is not None]
       groups.append({
         "heading": f"{tee_time} · {label}",
         "players": ", ".join(names) or "No players assigned",

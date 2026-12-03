@@ -24,11 +24,7 @@ class FoursomeRow(FoursomeRowTemplate):
     return {
       "group_label": (self.group_name_box.text or "").strip(),
       "tee_time": (self.tee_time_box.text or "").strip(),
-      "entries": [
-        picker.selected_value
-        for picker in self._player_pickers
-        if picker.selected_value is not None
-      ],
+      "entries": [picker.selected_value for picker in self._player_pickers],
     }
 
   def set_tee_time(self, tee_time):

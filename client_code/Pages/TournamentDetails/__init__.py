@@ -87,6 +87,7 @@ class TournamentDetails(TournamentDetailsTemplate):
       if make_player:
         result = anvil.server.call("make_tournament_entry_player", tournament, entry)
         message = f"{name} is now a player. Set their details in Divisions & Rattlercaps."
+        message += self._tee_sheet_update(result)
       else:
         if not confirm(
           f"Remove {name} from this tournament? This deletes their expense shares "
@@ -102,6 +103,14 @@ class TournamentDetails(TournamentDetailsTemplate):
         self.non_player_status.text = message if result["ok"] else result["message"]
     finally:
       self._updating_non_player = False
+
+  @staticmethod
+  def _tee_sheet_update(result):
+    count = result.get("tee_time_groups_added", 0)
+    if not count:
+      return ""
+    groups = "1 group" if count == 1 else f"{count} groups"
+    return f" Added {groups} at the end of the tee sheet. Review in Create tee times."
 
   def _load_entry_options(self, entries):
     if self.app.current_event is None:
@@ -298,6 +307,7 @@ class TournamentDetails(TournamentDetailsTemplate):
     skipped_count = result.get("already_entered_count", 0)
     if skipped_count:
       self.entry_status.text += f" {skipped_count} already entered were skipped."
+    self.entry_status.text += self._tee_sheet_update(result)
 
   @handle("add_players_button", "click")
   def add_players_button_click(self, **event_args):
